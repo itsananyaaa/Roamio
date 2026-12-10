@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { cn } from "@/lib/utils";
@@ -6,6 +8,21 @@ interface PageShellProps {
   children: React.ReactNode;
   className?: string;
   hideFooter?: boolean;
+}
+
+function HeaderFallback() {
+  return (
+    <header className="no-print fixed inset-x-0 top-0 z-40 bg-gradient-to-b from-[#0A0A0C]/80 via-[#0A0A0C]/35 to-transparent">
+      <div className="mx-auto flex max-w-7xl items-start justify-between px-4 py-4 sm:px-6 lg:px-10">
+        <Link
+          href="/"
+          className="inline-flex min-h-[44px] items-center font-display text-2xl italic font-medium tracking-tight text-[#F4EFE6]"
+        >
+          Roamio
+        </Link>
+      </div>
+    </header>
+  );
 }
 
 export function PageShell({
@@ -21,7 +38,9 @@ export function PageShell({
       >
         Skip to main content
       </a>
-      <Header />
+      <Suspense fallback={<HeaderFallback />}>
+        <Header />
+      </Suspense>
       <main id="main-content" className={cn("flex-1", className)}>
         {children}
       </main>
