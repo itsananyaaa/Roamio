@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { setWorkerUrl } from "maplibre-gl";
 import Map, {
   AttributionControl,
   Layer,
@@ -12,6 +13,10 @@ import Map, {
 import "maplibre-gl/dist/maplibre-gl.css";
 import { MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+if (typeof window !== "undefined") {
+  setWorkerUrl("/maplibre-gl-worker.mjs");
+}
 
 const PRIMARY_STYLE = "https://tiles.openfreemap.org/styles/dark";
 const FALLBACK_STYLE =

@@ -38,25 +38,25 @@ export function Header() {
         "no-print fixed inset-x-0 top-0 z-40 transition-colors duration-300",
         scrolled
           ? "surface-glass border-b border-[rgba(244,239,230,0.12)]"
-          : "bg-gradient-to-b from-[#0A0A0C]/80 via-[#0A0A0C]/35 to-transparent"
+          : "bg-gradient-to-b from-[#0A0A0C]/85 via-[#0A0A0C]/45 to-transparent"
       )}
     >
-      <div className="mx-auto flex max-w-7xl items-start justify-between px-4 py-4 sm:px-6 lg:px-10">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-4 py-3.5 sm:px-6 lg:px-10">
         {/* Left: Italic serif wordmark */}
         <Link
           href="/"
           aria-label="Roamio home"
-          className="inline-flex min-h-[44px] items-center font-display text-2xl italic font-medium tracking-tight text-[#F4EFE6] transition-colors hover:text-[#C9A96E]"
+          className="inline-flex min-h-[44px] shrink-0 items-center font-display text-2xl italic font-medium tracking-tight text-[#F4EFE6] transition-colors hover:text-[#C9A96E]"
         >
           Roamio
         </Link>
 
-        {/* Center-right: 4 stacked micro-links on desktop */}
+        {/* Center: Horizontal side-by-side navigation */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-start gap-12"
+          className="hidden md:flex items-center gap-8"
         >
-          <ul className="flex flex-col gap-0.5">
+          <ul className="flex flex-row items-center gap-7">
             {NAV_LINKS.map((item) => {
               const active =
                 pathname === item.href ||
@@ -66,7 +66,7 @@ export function Header() {
                   <Link
                     href={item.href}
                     className={cn(
-                      "micro-label inline-flex min-h-[22px] items-center py-0.5 transition-colors",
+                      "micro-label inline-flex min-h-[44px] items-center whitespace-nowrap transition-colors",
                       active
                         ? "text-[#C9A96E]"
                         : "text-[#F4EFE6]/85 hover:text-[#C9A96E]"
@@ -78,8 +78,11 @@ export function Header() {
               );
             })}
           </ul>
+        </nav>
 
-          <div className="flex items-center gap-3 pt-0.5">
+        {/* Right: Quick icons, underlined CTA, and mobile drawer */}
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="hidden md:flex items-center gap-2.5">
             <Link
               href="/saved"
               aria-label="Saved places and trips"
@@ -101,10 +104,7 @@ export function Header() {
               <User className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
-        </nav>
 
-        {/* Far right: Single underlined CTA on desktop + Mobile menu trigger */}
-        <div className="flex items-center gap-2">
           <Link
             href="/planner"
             className="micro-label hidden sm:inline-flex min-h-[44px] items-center gap-1.5 border-b border-[#C9A96E]/75 pb-0.5 text-[#F4EFE6] transition-colors hover:border-[#C9A96E] hover:text-[#C9A96E]"

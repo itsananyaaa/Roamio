@@ -33,49 +33,67 @@ export function ScrapbookCollage() {
           </h2>
         </div>
 
-        <div className="mt-14 grid grid-cols-1 items-center gap-10 md:grid-cols-12">
+        <div className="mt-16 grid grid-cols-1 items-center gap-12 md:grid-cols-12">
           <p className="md:col-span-3 micro-label text-[#F4EFE6]/90 leading-relaxed">
             We plan routes for the mornings you&apos;ll still talk about years
             later.
           </p>
 
-          {/* Center Scrapbook Paper + Polaroid Collage */}
+          {/* Center Scrapbook Paper + Spread Multi-Card Collage */}
           <div className="md:col-span-6 flex flex-col items-center">
-            <div className="relative mx-auto w-72 sm:w-80">
-              {/* Backing archival note sheet */}
+            <div className="relative mx-auto flex h-[370px] w-full max-w-[440px] items-center justify-center">
+              {/* Left peeking secondary photo card */}
               <div
                 aria-hidden="true"
-                className="absolute -left-5 -top-4 h-64 w-52 -rotate-6 rounded-sm border border-black/10 bg-[#e6dfd3] p-4 text-[#141418] shadow-xl"
+                className="absolute left-2 sm:left-0 top-10 z-0 w-44 sm:w-48 -rotate-12 rounded-sm bg-[#e6dfd3] p-2 pb-6 text-[#141418] shadow-xl transition-transform duration-300"
               >
-                <p className="font-mono text-[10px] tracking-wider uppercase text-[#555]">
-                  Notes // Route 04
-                </p>
-                <p className="mt-2 font-display text-sm italic leading-snug text-[#2b2926]">
-                  Dawn ferry across the fjord, cedar tea before the buses
-                  arrive.
+                <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#141418]">
+                  <Image
+                    src="/images/editorial/dest-kyoto.jpg"
+                    alt="Kyoto misty temple path"
+                    fill
+                    sizes="200px"
+                    className="object-cover"
+                  />
+                </div>
+                <p className="mt-2 font-display text-xs italic text-[#2b2926]">
+                  Dawn mist, Kyoto
                 </p>
               </div>
 
-              {/* Backing lace/ticket layer */}
+              {/* Right peeking secondary photo & field note card */}
               <div
                 aria-hidden="true"
-                className="absolute -right-4 top-6 h-60 w-44 rotate-6 rounded-sm border border-dashed border-[#C9A96E]/40 bg-[#dcd5c7] shadow-lg"
-              />
+                className="absolute right-2 sm:right-0 top-8 z-0 w-44 sm:w-48 rotate-12 rounded-sm border border-black/10 bg-[#dfd7c8] p-2 pb-6 text-[#141418] shadow-xl transition-transform duration-300"
+              >
+                <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#141418]">
+                  <Image
+                    src="/images/editorial/dest-lisbon.jpg"
+                    alt="Lisbon terracotta dusk"
+                    fill
+                    sizes="200px"
+                    className="object-cover"
+                  />
+                </div>
+                <p className="mt-2 font-display text-xs italic text-[#2b2926]">
+                  Alfama ridge, 18:30
+                </p>
+              </div>
 
               {/* Masking tape accent */}
               <div
                 aria-hidden="true"
-                className="absolute left-1/2 -top-3 z-20 h-6 w-20 -translate-x-1/2 -rotate-3 bg-[#7A8B7B]/85 shadow-sm"
+                className="absolute left-1/2 top-2 z-20 h-6 w-20 -translate-x-1/2 -rotate-3 bg-[#7A8B7B]/90 shadow-sm"
               />
 
-              {/* Hero Polaroid card */}
-              <div className="relative z-10 rotate-1 rounded-sm bg-[#F4EFE6] p-3 pb-7 text-[#0A0A0C] shadow-2xl">
+              {/* Hero Polaroid centerpiece */}
+              <div className="relative z-10 w-60 sm:w-64 rotate-1 rounded-sm bg-[#F4EFE6] p-3 pb-7 text-[#0A0A0C] shadow-2xl ring-1 ring-black/10">
                 <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#141418]">
                   <Image
                     src="/images/editorial/dest-dolomites.jpg"
                     alt="Dolomites limestone spires emerging through alpine mist"
                     fill
-                    sizes="320px"
+                    sizes="280px"
                     className="object-cover"
                   />
                 </div>

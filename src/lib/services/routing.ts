@@ -125,8 +125,8 @@ export async function getSequentialLegTimes(
 
     try {
       const res = await fetchJson<OsrmTableResponse>(url, {
-        timeoutMs: 6500,
-        maxRetries: 1,
+        timeoutMs: 4500,
+        maxRetries: 0,
       });
       if (res.code === "Ok" && Array.isArray(res.durations)) {
         const legs: Array<{ durationMins: number; isEstimated: boolean }> = [];

@@ -238,8 +238,8 @@ export async function fetchPoisAround(params: {
           "https://overpass-api.de/api/interpreter",
           {
             method: "POST",
-            timeoutMs: 25000,
-            maxRetries: 1,
+            timeoutMs: 12000,
+            maxRetries: 0,
             headers: {
               "Content-Type": "application/x-www-form-urlencoded",
             },

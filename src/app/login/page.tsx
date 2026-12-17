@@ -31,6 +31,7 @@ function LoginFormContent() {
       ? "Sign-in verification failed. Please try again."
       : null
   );
+  const [infoMsg, setInfoMsg] = React.useState<string | null>(null);
   const hasDraft = React.useSyncExternalStore(
     () => () => {},
     () => Boolean(loadGuestTripDraft()),
@@ -44,6 +45,7 @@ function LoginFormContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setInfoMsg(null);
     const supabase = createSupabaseBrowserClient();
     if (!supabase) {
       setErrorMsg(
@@ -70,7 +72,7 @@ function LoginFormContent() {
         router.push(nextPath);
         router.refresh();
       } else {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -79,14 +81,37 @@ function LoginFormContent() {
           },
         });
         if (error) throw error;
+
+        if (data.session) {
+          toast({
+            title: "Account created",
+            description: hasDraft
+              ? "Your draft itinerary is ready to save."
+              : "Signed in to your Roamio journal.",
+            variant: "success",
+          });
+          router.push(nextPath);
+          router.refresh();
+          return;
+        }
+
+        if (data.user && data.user.identities?.length === 0) {
+          setErrorMsg(
+            "An account with this email already exists. Please sign in instead."
+          );
+          setMode("signin");
+          return;
+        }
+
+        setInfoMsg(
+          "Account created. Please confirm your email from your inbox, then sign in."
+        );
+        setMode("signin");
         toast({
-          title: "Account created",
-          description:
-            "Check your email if confirmation is enabled, or continue directly.",
+          title: "Confirm your email",
+          description: "Check your inbox before signing in.",
           variant: "success",
         });
-        router.push(nextPath);
-        router.refresh();
       }
     } catch (err) {
       setErrorMsg(
@@ -244,6 +269,15 @@ function LoginFormContent() {
               />
             </div>
           </div>
+
+          {infoMsg ? (
+            <p
+              role="status"
+              className="rounded-md border border-[#7A8B7B]/50 bg-[#7A8B7B]/15 p-3 text-xs text-[#F4EFE6]"
+            >
+              {infoMsg}
+            </p>
+          ) : null}
 
           {errorMsg ? (
             <p role="alert" className="text-xs text-red-300">

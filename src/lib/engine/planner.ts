@@ -193,13 +193,19 @@ export async function generateTripItinerary(
     .map((s) => s.poi);
 
   const clusters = kMeansClusterPois(selected, numDays, 2026);
+  const orderedPerDay = Array.from({ length: numDays }, (_, i) =>
+    orderDayPoisWithWindows(clusters[i] ?? [])
+  );
+  const legsPerDay = await Promise.all(
+    orderedPerDay.map((ordered) => getSequentialLegTimes(ordered, input.transport))
+  );
+
   const days: ItineraryDayDTO[] = [];
 
   for (let i = 0; i < numDays; i++) {
     const dayWeather = weatherSummary.days[i] ?? null;
-    const rawCluster = clusters[i] ?? [];
-    const ordered = orderDayPoisWithWindows(rawCluster);
-    const legs = await getSequentialLegTimes(ordered, input.transport);
+    const ordered = orderedPerDay[i];
+    const legs = legsPerDay[i];
 
     const items = ordered.map((poi, idx) => {
       const leg = legs[idx];

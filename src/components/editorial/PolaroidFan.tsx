@@ -7,14 +7,14 @@ import curatedData from "@/data/curated-destinations.json";
 import { cn } from "@/lib/utils";
 
 const POLAROID_TRANSFORMS = [
-  { rotate: "-7deg", translateX: "-140px", translateY: "18px" },
-  { rotate: "-4deg", translateX: "-95px", translateY: "-8px" },
-  { rotate: "-2deg", translateX: "-48px", translateY: "12px" },
-  { rotate: "1deg", translateX: "-8px", translateY: "-14px" },
-  { rotate: "3deg", translateX: "34px", translateY: "10px" },
-  { rotate: "5deg", translateX: "78px", translateY: "-6px" },
-  { rotate: "7deg", translateX: "118px", translateY: "16px" },
-  { rotate: "-5deg", translateX: "152px", translateY: "-10px" },
+  { rotate: "-11deg", translateX: "-285px", translateY: "32px" },
+  { rotate: "-7deg", translateX: "-204px", translateY: "-10px" },
+  { rotate: "-4deg", translateX: "-122px", translateY: "22px" },
+  { rotate: "-1deg", translateX: "-40px", translateY: "-20px" },
+  { rotate: "2deg", translateX: "40px", translateY: "18px" },
+  { rotate: "5deg", translateX: "122px", translateY: "-14px" },
+  { rotate: "8deg", translateX: "204px", translateY: "24px" },
+  { rotate: "12deg", translateX: "285px", translateY: "-8px" },
 ];
 
 export function PolaroidFan() {
@@ -32,7 +32,7 @@ export function PolaroidFan() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
         {/* Heading */}
         <div className="mx-auto max-w-xl text-center">
-          <p className="micro-label mb-3 text-[#C9A96E]">Curated Field Index</p>
+          <p className="micro-label text-[#C9A96E]">Curated Field Index</p>
           <h2
             id="polaroid-fan-heading"
             className="font-display text-4xl font-normal leading-tight text-[#F4EFE6] sm:text-5xl"
@@ -44,9 +44,9 @@ export function PolaroidFan() {
         </div>
 
         {/* Desktop interactive fan flanked by numbered indices */}
-        <div className="mt-14 hidden items-center justify-between gap-6 lg:grid lg:grid-cols-12">
+        <div className="mt-14 hidden items-center justify-between gap-4 lg:grid lg:grid-cols-12">
           {/* Left numbered list 01..04 */}
-          <ol className="lg:col-span-3 space-y-1.5">
+          <ol className="lg:col-span-2 space-y-1.5">
             {leftList.map((dest, idx) => {
               const isActive = activeIndex === idx;
               return (
@@ -56,7 +56,7 @@ export function PolaroidFan() {
                     onMouseEnter={() => setActiveIndex(idx)}
                     onFocus={() => setActiveIndex(idx)}
                     className={cn(
-                      "micro-label flex min-h-[44px] items-center gap-3 rounded-md px-2 transition-colors",
+                      "micro-label flex min-h-[44px] items-center gap-2.5 rounded-md px-2 transition-colors",
                       isActive
                         ? "text-[#C9A96E]"
                         : "text-[#A8A095] hover:text-[#F4EFE6]"
@@ -72,8 +72,8 @@ export function PolaroidFan() {
             })}
           </ol>
 
-          {/* Center Polaroid Fan */}
-          <div className="lg:col-span-6 relative flex h-[340px] items-center justify-center">
+          {/* Center Polaroid Fan (wider spread for clarity) */}
+          <div className="lg:col-span-8 relative flex h-[380px] items-center justify-center">
             {destinations.map((dest, idx) => {
               const isActive = activeIndex === idx;
               const t = POLAROID_TRANSFORMS[idx % POLAROID_TRANSFORMS.length];
@@ -86,15 +86,15 @@ export function PolaroidFan() {
                   aria-label={`Explore ${dest.name}, ${dest.country}`}
                   style={{
                     transform: isActive
-                      ? `translate(${t.translateX}, -22px) rotate(0deg) scale(1.12)`
+                      ? `translate(${t.translateX}, -28px) rotate(0deg) scale(1.14)`
                       : `translate(${t.translateX}, ${t.translateY}) rotate(${t.rotate}) scale(1)`,
-                    zIndex: isActive ? 30 : 10 + idx,
+                    zIndex: isActive ? 30 : 20 - Math.abs(idx - activeIndex),
                   }}
                   className={cn(
                     "absolute w-40 rounded-sm bg-[#F4EFE6] p-2 pb-5 text-[#0A0A0C] shadow-2xl transition-all duration-300 ease-out focus-visible:outline-2 focus-visible:outline-[#C9A96E]",
                     isActive
                       ? "ring-2 ring-[#C9A96E]"
-                      : "opacity-90 hover:opacity-100"
+                      : "opacity-95 hover:opacity-100"
                   )}
                 >
                   <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#141418]">
@@ -115,7 +115,7 @@ export function PolaroidFan() {
           </div>
 
           {/* Right numbered list 05..08 */}
-          <ol className="lg:col-span-3 space-y-1.5 text-right">
+          <ol className="lg:col-span-2 space-y-1.5 text-right">
             {rightList.map((dest, offset) => {
               const idx = offset + 4;
               const isActive = activeIndex === idx;
@@ -126,7 +126,7 @@ export function PolaroidFan() {
                     onMouseEnter={() => setActiveIndex(idx)}
                     onFocus={() => setActiveIndex(idx)}
                     className={cn(
-                      "micro-label flex min-h-[44px] items-center justify-end gap-3 rounded-md px-2 transition-colors",
+                      "micro-label flex min-h-[44px] items-center justify-end gap-2.5 rounded-md px-2 transition-colors",
                       isActive
                         ? "text-[#C9A96E]"
                         : "text-[#A8A095] hover:text-[#F4EFE6]"
@@ -146,7 +146,7 @@ export function PolaroidFan() {
         {/* Mobile / Tablet Snap-Scroll Polaroid Carousel */}
         <div
           aria-label="Destination Polaroid carousel"
-          className="mt-10 flex gap-4 overflow-x-auto pb-4 snap-x snap-mandatory lg:hidden"
+          className="mt-10 flex gap-5 overflow-x-auto pb-4 snap-x snap-mandatory lg:hidden"
         >
           {destinations.map((dest, idx) => (
             <Link
