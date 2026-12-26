@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+
+export const maxDuration = 30;
 import { generateNearbyMiniItineraries } from "@/lib/engine/planner";
 import { checkRateLimit, getClientIdentifier } from "@/lib/ratelimit";
 import { nearbySchema } from "@/lib/schemas/api";

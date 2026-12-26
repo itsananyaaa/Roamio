@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+
+export const maxDuration = 30;
 import curatedData from "@/data/curated-destinations.json";
 import { BUDGET_PER_DAY_ESTIMATES } from "@/lib/engine/config";
 import { getDestinationImage } from "@/lib/services/images";

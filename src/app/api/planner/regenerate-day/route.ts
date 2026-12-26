@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+
+export const maxDuration = 30;
 import { PACE_STOPS_PER_DAY } from "@/lib/engine/config";
 import { orderDayPoisWithWindows } from "@/lib/engine/ordering";
 import { scorePoi } from "@/lib/engine/scoring";

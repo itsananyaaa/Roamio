@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+
+export const maxDuration = 30;
 import { generateTripItinerary } from "@/lib/engine/planner";
 import type { FeedbackEntry } from "@/lib/engine/scoring";
 import { checkRateLimit, getClientIdentifier } from "@/lib/ratelimit";

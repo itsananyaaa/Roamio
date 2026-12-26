@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+
+export const maxDuration = 30;
 import { scorePoi } from "@/lib/engine/scoring";
 import { checkRateLimit, getClientIdentifier } from "@/lib/ratelimit";
 import { alternativesSchema } from "@/lib/schemas/api";
