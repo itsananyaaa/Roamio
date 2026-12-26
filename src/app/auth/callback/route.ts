@@ -5,7 +5,12 @@ export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const rawNext = searchParams.get("next") ?? "/saved";
-  const safeNext = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/saved";
+  const isSafeRelative =
+    rawNext.startsWith("/") &&
+    !rawNext.startsWith("//") &&
+    !rawNext.includes("\\") &&
+    !/[\r\n]/.test(rawNext);
+  const safeNext = isSafeRelative ? rawNext : "/saved";
 
   if (code) {
     const supabase = await createSupabaseServerClient();
