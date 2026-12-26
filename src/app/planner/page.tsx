@@ -22,6 +22,7 @@ import { ProvenanceBadge } from "@/components/ui/ProvenanceBadge";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { saveGuestTripDraft } from "@/lib/auth/draftStorage";
 import { BUDGET_PER_DAY_ESTIMATES } from "@/lib/engine/config";
+import { isSupabaseConfigured } from "@/lib/supabase/browser";
 import curatedData from "@/data/curated-destinations.json";
 import { cn } from "@/lib/utils";
 import type { PlaceCandidate, TripDraftDTO } from "@/lib/types";
@@ -48,10 +49,9 @@ const step3Schema = z.object({
 });
 
 const PROGRESS_STAGES = [
-  "Finding places…",
-  "Clustering days…",
-  "Routing…",
-  "Checking weather…",
+  "Discovering places…",
+  "Organising your route…",
+  "Building your itinerary…",
 ];
 
 const INTEREST_OPTIONS = [
@@ -155,6 +155,7 @@ function PlannerWizardContent() {
 
   // Generation state
   const [generating, setGenerating] = React.useState(false);
+  const generatingRef = React.useRef(false);
   const [progressIdx, setProgressIdx] = React.useState(0);
   const [genError, setGenError] = React.useState<string | null>(null);
 
@@ -237,12 +238,14 @@ function PlannerWizardContent() {
   };
 
   const handleGenerate = async () => {
+    if (generatingRef.current) return;
     if (!destination) {
       setStep(1);
       setStepError("Select a destination first.");
       return;
     }
 
+    generatingRef.current = true;
     setGenError(null);
     setGenerating(true);
     setProgressIdx(0);
@@ -294,36 +297,42 @@ function PlannerWizardContent() {
         JSON.stringify(trip)
       );
 
-      // If signed in, attempt automatic DB persistence
-      const saveRes = await fetch("/api/trips", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: trip.title,
-          destination: trip.destination,
-          startDate: trip.startDate,
-          endDate: trip.endDate,
-          travelers: trip.travelers,
-          budget: { tier: trip.budget.tier, currency: trip.budget.currency },
-          style: trip.style,
-          pace: trip.pace,
-          isPublic: false,
-          days: trip.days.map((d) => ({
-            dayNumber: d.dayNumber,
-            date: d.date,
-            theme: d.theme,
-            weather: d.weather,
-            items: d.items,
-          })),
-        }),
-      });
+      // Only attempt DB persistence if Supabase is configured (avoids wasted guest round-trip)
+      if (isSupabaseConfigured()) {
+        try {
+          const saveRes = await fetch("/api/trips", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: trip.title,
+              destination: trip.destination,
+              startDate: trip.startDate,
+              endDate: trip.endDate,
+              travelers: trip.travelers,
+              budget: { tier: trip.budget.tier, currency: trip.budget.currency },
+              style: trip.style,
+              pace: trip.pace,
+              isPublic: false,
+              days: trip.days.map((d) => ({
+                dayNumber: d.dayNumber,
+                date: d.date,
+                theme: d.theme,
+                weather: d.weather,
+                items: d.items,
+              })),
+            }),
+          });
 
-      if (saveRes.ok) {
-        const savedJson = await saveRes.json();
-        const savedId = savedJson?.data?.trip?.id;
-        if (savedId) {
-          router.push(`/trips/${savedId}`);
-          return;
+          if (saveRes.ok) {
+            const savedJson = await saveRes.json();
+            const savedId = savedJson?.data?.trip?.id;
+            if (savedId) {
+              router.push(`/trips/${savedId}`);
+              return;
+            }
+          }
+        } catch {
+          // Proceed cleanly to session draft on network failure
         }
       }
 
@@ -333,6 +342,7 @@ function PlannerWizardContent() {
         err instanceof Error ? err.message : "Itinerary generation failed."
       );
     } finally {
+      generatingRef.current = false;
       setGenerating(false);
     }
   };
