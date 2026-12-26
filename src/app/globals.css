@@ -119,6 +119,17 @@ body {
   }
 }
 
+/* Strip default white chrome around dark editorial MapLibre popups */
+.roamio-map-popup .maplibregl-popup-content {
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
+.roamio-map-popup .maplibregl-popup-tip {
+  border-top-color: #141418;
+}
+
 /* Print view styling for itinerary exports */
 @media print {
   body {
