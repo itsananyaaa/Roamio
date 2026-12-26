@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+const uuidSchema = z.string().uuid();
+
 const updateTripSchema = z
   .object({
     title: z.string().trim().min(1).max(160).optional(),
@@ -15,6 +17,12 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return NextResponse.json(
+      { error: { code: "INVALID_ID", message: "Invalid trip identifier." } },
+      { status: 400 }
+    );
+  }
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return NextResponse.json(
@@ -55,6 +63,12 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return NextResponse.json(
+      { error: { code: "INVALID_ID", message: "Invalid trip identifier." } },
+      { status: 400 }
+    );
+  }
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return NextResponse.json(
@@ -122,6 +136,12 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return NextResponse.json(
+      { error: { code: "INVALID_ID", message: "Invalid trip identifier." } },
+      { status: 400 }
+    );
+  }
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return NextResponse.json(
@@ -147,8 +167,9 @@ export async function DELETE(
     .eq("user_id", user.id);
 
   if (error) {
+    console.error("[api/trips/[id] DELETE] database error:", error.message);
     return NextResponse.json(
-      { error: { code: "DB_ERROR", message: error.message } },
+      { error: { code: "DB_ERROR", message: "Unable to delete trip." } },
       { status: 500 }
     );
   }

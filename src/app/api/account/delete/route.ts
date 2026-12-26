@@ -39,11 +39,12 @@ export async function handleAccountDelete() {
   const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
 
   if (deleteError) {
+    console.error("[api/account/delete] error:", deleteError.message);
     return NextResponse.json(
       {
         error: {
           code: "DELETE_FAILED",
-          message: deleteError.message,
+          message: "Unable to delete account at this time.",
         },
       },
       { status: 500 }

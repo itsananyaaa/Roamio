@@ -48,8 +48,9 @@ export async function POST(request: Request) {
   });
 
   if (error) {
+    console.error("[api/feedback POST] database error:", error.message);
     return NextResponse.json(
-      { error: { code: "DB_ERROR", message: error.message } },
+      { error: { code: "DB_ERROR", message: "Unable to record feedback." } },
       { status: 500 }
     );
   }

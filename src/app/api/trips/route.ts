@@ -33,7 +33,7 @@ const createTripSchema = z
             dayNumber: z.number().int().min(1).max(14),
             date: z.string().optional(),
             theme: z.string().max(160).optional(),
-            weather: z.any().optional(),
+            weather: z.record(z.string(), z.unknown()).optional(),
             items: z.array(itineraryItemSchema).max(25),
           })
           .strict()
@@ -69,8 +69,9 @@ export async function GET() {
     .order("updated_at", { ascending: false });
 
   if (error) {
+    console.error("[api/trips GET] database error:", error.message);
     return NextResponse.json(
-      { error: { code: "DB_ERROR", message: error.message } },
+      { error: { code: "DB_ERROR", message: "Unable to load saved trips." } },
       { status: 500 }
     );
   }
@@ -142,8 +143,9 @@ export async function POST(request: Request) {
     .single();
 
   if (tripErr || !trip) {
+    if (tripErr) console.error("[api/trips POST] database error:", tripErr.message);
     return NextResponse.json(
-      { error: { code: "DB_ERROR", message: tripErr?.message || "Failed to save trip." } },
+      { error: { code: "DB_ERROR", message: "Failed to save trip." } },
       { status: 500 }
     );
   }
