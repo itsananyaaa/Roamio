@@ -1,5 +1,22 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+const uuidSchema = z.string().uuid();
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeFilenameSlug(slug: unknown): string {
+  const cleaned = String(slug ?? "roamio").replace(/[^a-zA-Z0-9_-]/g, "");
+  return cleaned || "roamio";
+}
 
 interface ExportDayRow {
   day_number: number;
@@ -21,6 +38,12 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return NextResponse.json(
+      { error: { code: "INVALID_ID", message: "Invalid trip identifier." } },
+      { status: 400 }
+    );
+  }
   const { searchParams } = new URL(request.url);
   const format = searchParams.get("format") || "json";
 
@@ -78,23 +101,23 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": "text/markdown; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${trip.destination_slug || "roamio"}-itinerary.md"`,
+        "Content-Disposition": `attachment; filename="${safeFilenameSlug(trip.destination_slug)}-itinerary.md"`,
       },
     });
   }
 
   if (format === "pdf") {
-    const safeTitle = String(trip.title).replace(/[<>&"]/g, "");
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${safeTitle}</title><style>body{font-family:Georgia,serif;max-width:720px;margin:40px auto;padding:0 20px;color:#141418}h1{font-size:28px;margin-bottom:4px}h2{margin-top:24px;border-bottom:1px solid #ddd;padding-bottom:6px}li{margin:8px 0}</style></head><body><h1>${safeTitle}</h1><p>${String(trip.destination_name).replace(/[<>&"]/g, "")} · ${String(trip.pace)} · ${String(trip.budget_tier)}</p>${days
+    const safeTitle = escapeHtml(trip.title);
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${safeTitle}</title><style>body{font-family:Georgia,serif;max-width:720px;margin:40px auto;padding:0 20px;color:#141418}h1{font-size:28px;margin-bottom:4px}h2{margin-top:24px;border-bottom:1px solid #ddd;padding-bottom:6px}li{margin:8px 0}</style></head><body><h1>${safeTitle}</h1><p>${escapeHtml(trip.destination_name)} · ${escapeHtml(trip.pace)} · ${escapeHtml(trip.budget_tier)}</p>${days
       .map((d) => {
         const items = [...(d.itinerary_items ?? [])]
           .sort((a, b) => a.position - b.position)
           .map(
             (i) =>
-              `<li><strong>${String(i.place_name).replace(/[<>&"]/g, "")}</strong> — ${String(i.category)} (${i.duration_mins} mins)</li>`
+              `<li><strong>${escapeHtml(i.place_name)}</strong> — ${escapeHtml(i.category)} (${Number(i.duration_mins) || 0} mins)</li>`
           )
           .join("");
-        return `<h2>Day ${d.day_number}</h2><ol>${items}</ol>`;
+        return `<h2>Day ${Number(d.day_number) || 0}</h2><ol>${items}</ol>`;
       })
       .join("")}<script>window.print && window.print();</script></body></html>`;
 
@@ -109,7 +132,7 @@ export async function GET(
     {
       status: 200,
       headers: {
-        "Content-Disposition": `attachment; filename="${trip.destination_slug || "roamio"}-itinerary.json"`,
+        "Content-Disposition": `attachment; filename="${safeFilenameSlug(trip.destination_slug)}-itinerary.json"`,
       },
     }
   );

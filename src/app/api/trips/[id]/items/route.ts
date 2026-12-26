@@ -3,6 +3,8 @@ import { z } from "zod";
 import { itineraryItemSchema } from "@/lib/schemas/api";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+const uuidSchema = z.string().uuid();
+
 const syncItemsSchema = z
   .object({
     days: z
@@ -23,6 +25,12 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return NextResponse.json(
+      { error: { code: "INVALID_ID", message: "Invalid trip identifier." } },
+      { status: 400 }
+    );
+  }
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return NextResponse.json(
@@ -121,6 +129,12 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return NextResponse.json(
+      { error: { code: "INVALID_ID", message: "Invalid trip identifier." } },
+      { status: 400 }
+    );
+  }
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return NextResponse.json(
