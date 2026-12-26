@@ -9,7 +9,9 @@ import {
 } from "@/lib/engine/scoring";
 import { fetchPoisAround } from "@/lib/services/pois";
 import {
+  getDayRoute,
   getSequentialLegTimes,
+  type DayRouteResult,
   type TransportMode,
 } from "@/lib/services/routing";
 import { getWeatherForTrip } from "@/lib/services/weather";
@@ -91,7 +93,8 @@ function poiToItem(
   poi: NormalizedPoi,
   travelMinsToNext: number | null,
   travelEstimated: boolean,
-  accessibilityNeeds: string[]
+  accessibilityNeeds: string[],
+  distanceMetersToNext: number | null = null
 ): ItineraryItemDTO {
   const notesParts: string[] = [];
   if (
@@ -114,6 +117,7 @@ function poiToItem(
     costTier: poi.estimatedCostTier,
     travelMinsToNext,
     travelEstimated,
+    distanceMetersToNext,
     notes: notesParts.join(" "),
     isIndoor: poi.isIndoor,
     wheelchairAccessible: poi.wheelchairAccessible,
@@ -151,7 +155,7 @@ export async function generateTripItinerary(
   const stopsPerDay = PACE_STOPS_PER_DAY[input.pace];
   const warnings: string[] = [];
 
-  const [poiResult, weatherSummary] = await Promise.all([
+  const [poiSettled, weatherSettled] = await Promise.allSettled([
     fetchPoisAround({
       lat: input.destination.lat,
       lng: input.destination.lng,
@@ -166,6 +170,26 @@ export async function generateTripItinerary(
       endDate,
     }),
   ]);
+
+  const poiResult =
+    poiSettled.status === "fulfilled"
+      ? poiSettled.value
+      : {
+          pois: [],
+          provenance: "offline-seed" as const,
+          warnings: ["POI discovery timed out; please retry."],
+        };
+
+  const weatherSummary =
+    weatherSettled.status === "fulfilled"
+      ? weatherSettled.value
+      : {
+          days: [],
+          notice:
+            "Live weather forecast temporarily unavailable — itinerary generated without forecast data.",
+          attribution: "Weather data by Open-Meteo.com (CC BY 4.0)",
+          provenance: "estimated" as const,
+        };
 
   if (poiResult.warnings) warnings.push(...poiResult.warnings);
   if (weatherSummary.notice) warnings.push(weatherSummary.notice);
@@ -196,8 +220,8 @@ export async function generateTripItinerary(
   const orderedPerDay = Array.from({ length: numDays }, (_, i) =>
     orderDayPoisWithWindows(clusters[i] ?? [])
   );
-  const legsPerDay = await Promise.all(
-    orderedPerDay.map((ordered) => getSequentialLegTimes(ordered, input.transport))
+  const routeSettled = await Promise.allSettled(
+    orderedPerDay.map((ordered) => getDayRoute(ordered, input.transport))
   );
 
   const days: ItineraryDayDTO[] = [];
@@ -205,15 +229,25 @@ export async function generateTripItinerary(
   for (let i = 0; i < numDays; i++) {
     const dayWeather = weatherSummary.days[i] ?? null;
     const ordered = orderedPerDay[i];
-    const legs = legsPerDay[i];
+    const settled = routeSettled[i];
+    const dayRoute: DayRouteResult =
+      settled && settled.status === "fulfilled"
+        ? settled.value
+        : {
+            legs: [],
+            geometry: undefined,
+            routeSource: "estimated",
+            totalDistanceMeters: 0,
+          };
 
     const items = ordered.map((poi, idx) => {
-      const leg = legs[idx];
+      const leg = dayRoute.legs[idx];
       return poiToItem(
         poi,
         leg ? leg.durationMins : null,
         leg ? leg.isEstimated : false,
-        input.accessibility
+        input.accessibility,
+        leg ? leg.distanceMeters : null
       );
     });
 
@@ -230,6 +264,9 @@ export async function generateTripItinerary(
       weather: dayWeather,
       items,
       indoorAlternatives: indoorAlts,
+      routeGeometry: dayRoute.geometry,
+      routeSource: dayRoute.routeSource,
+      routeDistanceMeters: dayRoute.totalDistanceMeters,
     });
   }
 
