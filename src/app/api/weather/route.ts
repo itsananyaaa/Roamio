@@ -1,8 +1,20 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, getClientIdentifier } from "@/lib/ratelimit";
 import { weatherQuerySchema } from "@/lib/schemas/api";
 import { getWeatherForTrip } from "@/lib/services/weather";
 
 export async function GET(request: Request) {
+  const rl = checkRateLimit(`weather:${getClientIdentifier(request)}`, {
+    capacity: 30,
+    refillPerSecond: 1,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: { code: "RATE_LIMITED", message: "Too many weather requests." } },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const parsed = weatherQuerySchema.safeParse({
     lat: searchParams.get("lat"),
