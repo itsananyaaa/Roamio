@@ -1,4 +1,5 @@
 import "server-only";
+import { CACHE_TTL, buildCacheKey, getOrFetch } from "@/lib/cache";
 import { fetchJson } from "@/lib/http";
 import type { RouteLegEstimate } from "@/lib/types";
 
@@ -60,7 +61,22 @@ interface OsrmRouteResponse {
     distance: number;
     duration: number;
     geometry?: { coordinates: Array<[number, number]> };
+    legs?: Array<{
+      distance: number;
+      duration: number;
+    }>;
   }>;
+}
+
+export interface DayRouteResult {
+  legs: Array<{
+    durationMins: number;
+    distanceMeters: number;
+    isEstimated: boolean;
+  }>;
+  geometry?: Array<[number, number]>;
+  routeSource: "osrm" | "estimated";
+  totalDistanceMeters: number;
 }
 
 interface OsrmTableResponse {
@@ -160,4 +176,127 @@ export async function getSequentialLegTimes(
     const fb = estimateTravelFallback(pt.lat, pt.lng, next.lat, next.lng, mode);
     return { durationMins: fb.durationMins, isEstimated: true };
   });
+}
+
+/**
+ * Fetch a full-day multi-stop route geometry + per-leg distances/durations
+ * in a single cached OSRM request, falling back cleanly to haversine estimates.
+ */
+export async function getDayRoute(
+  points: Array<{ lat: number; lng: number }>,
+  mode: TransportMode = "walking"
+): Promise<DayRouteResult> {
+  const validPoints = points.filter(
+    (p) =>
+      Number.isFinite(p.lat) &&
+      Number.isFinite(p.lng) &&
+      p.lat >= -90 &&
+      p.lat <= 90 &&
+      p.lng >= -180 &&
+      p.lng <= 180
+  );
+
+  if (validPoints.length <= 1) {
+    return {
+      legs: [],
+      geometry: undefined,
+      routeSource: "estimated",
+      totalDistanceMeters: 0,
+    };
+  }
+
+  const fallbackResult = (): DayRouteResult => {
+    const legs = validPoints.slice(0, -1).map((pt, i) => {
+      const next = validPoints[i + 1];
+      const fb = estimateTravelFallback(pt.lat, pt.lng, next.lat, next.lng, mode);
+      return {
+        durationMins: fb.durationMins,
+        distanceMeters: fb.distanceMeters,
+        isEstimated: true,
+      };
+    });
+    return {
+      legs,
+      geometry: undefined,
+      routeSource: "estimated",
+      totalDistanceMeters: legs.reduce((s, l) => s + l.distanceMeters, 0),
+    };
+  };
+
+  if (mode === "transit") {
+    return fallbackResult();
+  }
+
+  const profile = osrmProfile(mode);
+  const roundedKey = validPoints
+    .map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`)
+    .join(";");
+  const cacheKey = buildCacheKey("route", profile, roundedKey);
+
+  try {
+    const cached = await getOrFetch<DayRouteResult>(
+      cacheKey,
+      CACHE_TTL.ROUTES,
+      async () => {
+        const coords = validPoints.map((p) => `${p.lng},${p.lat}`).join(";");
+        const url = `https://router.project-osrm.org/route/v1/${profile}/${coords}?overview=simplified&geometries=geojson&steps=false`;
+        const res = await fetchJson<OsrmRouteResponse>(url, {
+          timeoutMs: 4000,
+          maxRetries: 0,
+        });
+        const route = res.routes?.[0];
+        if (res.code !== "Ok" || !route || !Array.isArray(route.legs)) {
+          throw new Error("OSRM returned no valid route");
+        }
+
+        const legs = validPoints.slice(0, -1).map((pt, i) => {
+          const osrmLeg = route.legs?.[i];
+          if (
+            osrmLeg &&
+            Number.isFinite(osrmLeg.duration) &&
+            Number.isFinite(osrmLeg.distance)
+          ) {
+            return {
+              durationMins: Math.max(1, Math.round(osrmLeg.duration / 60)),
+              distanceMeters: Math.round(osrmLeg.distance),
+              isEstimated: false,
+            };
+          }
+          const next = validPoints[i + 1];
+          const fb = estimateTravelFallback(
+            pt.lat,
+            pt.lng,
+            next.lat,
+            next.lng,
+            mode
+          );
+          return {
+            durationMins: fb.durationMins,
+            distanceMeters: fb.distanceMeters,
+            isEstimated: true,
+          };
+        });
+
+        const coordsList = route.geometry?.coordinates;
+        const validGeom =
+          Array.isArray(coordsList) && coordsList.length >= 2
+            ? coordsList
+            : undefined;
+
+        const value: DayRouteResult = {
+          legs,
+          geometry: validGeom,
+          routeSource: validGeom ? "osrm" : "estimated",
+          totalDistanceMeters: Math.round(
+            route.distance || legs.reduce((s, l) => s + l.distanceMeters, 0)
+          ),
+        };
+        return { value, provenance: "verified" };
+      }
+    );
+
+    return cached.value;
+  } catch {
+    return fallbackResult();
+  }
 }

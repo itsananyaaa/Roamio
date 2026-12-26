@@ -99,6 +99,9 @@ export interface ItineraryItemDTO {
   costTier: string;
   travelMinsToNext: number | null;
   travelEstimated: boolean;
+  distanceMetersToNext?: number | null;
+  imageUrl?: string;
+  imageCredit?: string;
   notes: string;
   isIndoor: boolean;
   wheelchairAccessible: "yes" | "limited" | "no" | "unknown";
@@ -112,6 +115,9 @@ export interface ItineraryDayDTO {
   weather: WeatherDay | null;
   items: ItineraryItemDTO[];
   indoorAlternatives: ItineraryItemDTO[];
+  routeGeometry?: Array<[number, number]>;
+  routeSource?: "osrm" | "estimated";
+  routeDistanceMeters?: number;
 }
 
 export interface TripDraftDTO {
