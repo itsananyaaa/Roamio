@@ -9,7 +9,10 @@ export const CACHE_TTL = {
   WIKIDATA: 7 * 24 * 60 * 60, // 7 days
   WEATHER: 3 * 60 * 60, // 3 hours
   GEOCODE: 24 * 60 * 60, // 24 hours
+  ROUTES: 24 * 60 * 60, // 24 hours
 } as const;
+
+const MAX_MEMORY_ENTRIES = 250;
 
 interface MemoryCacheEntry {
   payload: unknown;
@@ -18,6 +21,19 @@ interface MemoryCacheEntry {
 }
 
 const memoryCache = new Map<string, MemoryCacheEntry>();
+const inFlight = new Map<string, Promise<CacheResult<unknown>>>();
+
+function setMemoryCache(key: string, entry: MemoryCacheEntry): void {
+  if (memoryCache.has(key)) {
+    memoryCache.delete(key);
+  }
+  memoryCache.set(key, entry);
+  while (memoryCache.size > MAX_MEMORY_ENTRIES) {
+    const oldestKey = memoryCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    memoryCache.delete(oldestKey);
+  }
+}
 
 export function hashPart(input: string): string {
   return createHash("sha256").update(input).digest("hex").slice(0, 16);
@@ -96,51 +112,65 @@ export async function getOrFetch<T>(
     }
   }
 
-  // 3. Execute live fetcher
-  try {
-    const fresh = await fetcher();
-    const expiresAtIso = new Date(nowMs + ttlSeconds * 1000).toISOString();
-    const cachedAtIso = new Date(nowMs).toISOString();
-
-    memoryCache.set(key, {
-      payload: fresh.value,
-      expiresAtMs: nowMs + ttlSeconds * 1000,
-      cachedAt: cachedAtIso,
-    });
-
-    if (admin) {
-      await admin
-        .from("api_cache")
-        .upsert(
-          {
-            cache_key: key,
-            payload: fresh.value as Record<string, unknown>,
-            expires_at: expiresAtIso,
-          },
-          { onConflict: "cache_key" }
-        )
-        .then(() => undefined, () => undefined);
-    }
-
-    return {
-      value: fresh.value,
-      provenance: fresh.provenance ?? "verified",
-      stale: false,
-    };
-  } catch (err) {
-    // 4. On failure, return stale cache if available
-    if (staleCandidate) {
-      return {
-        value: staleCandidate.payload,
-        provenance: "cached",
-        cachedAt: staleCandidate.cachedAt,
-        stale: true,
-      };
-    }
-    throw err;
+  // 3. Deduplicate concurrent in-flight fetches for the same key
+  const existingFlight = inFlight.get(key);
+  if (existingFlight) {
+    return (await existingFlight) as CacheResult<T>;
   }
+
+  // 4. Execute live fetcher
+  const fetchPromise = (async (): Promise<CacheResult<T>> => {
+    try {
+      const fresh = await fetcher();
+      const expiresAtIso = new Date(nowMs + ttlSeconds * 1000).toISOString();
+      const cachedAtIso = new Date(nowMs).toISOString();
+
+      setMemoryCache(key, {
+        payload: fresh.value,
+        expiresAtMs: nowMs + ttlSeconds * 1000,
+        cachedAt: cachedAtIso,
+      });
+
+      if (admin) {
+        await admin
+          .from("api_cache")
+          .upsert(
+            {
+              cache_key: key,
+              payload: fresh.value as Record<string, unknown>,
+              expires_at: expiresAtIso,
+            },
+            { onConflict: "cache_key" }
+          )
+          .then(() => undefined, () => undefined);
+      }
+
+      return {
+        value: fresh.value,
+        provenance: fresh.provenance ?? "verified",
+        stale: false,
+      };
+    } catch (err) {
+      // 5. On failure, return stale cache if available
+      if (staleCandidate) {
+        return {
+          value: staleCandidate.payload,
+          provenance: "cached",
+          cachedAt: staleCandidate.cachedAt,
+          stale: true,
+        };
+      }
+      throw err;
+    } finally {
+      inFlight.delete(key);
+    }
+  })();
+
+  inFlight.set(key, fetchPromise as Promise<CacheResult<unknown>>);
+  return fetchPromise;
 }
 
 export function clearMemoryCacheForTests(): void {
   memoryCache.clear();
+  inFlight.clear();
 }
