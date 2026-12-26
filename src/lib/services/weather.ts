@@ -86,7 +86,7 @@ export async function getWeatherForTrip(params: {
         url.searchParams.set("forecast_days", "14");
 
         const data = await fetchJson<OpenMeteoForecastResponse>(url.toString(), {
-          timeoutMs: 7500,
+          timeoutMs: 4500,
         });
 
         const times = data.daily?.time ?? [];

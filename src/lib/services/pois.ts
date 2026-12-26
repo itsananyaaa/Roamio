@@ -140,7 +140,7 @@ export function buildOverpassQuery(
     clauses.push(`nwr["amenity"~"^(cafe|restaurant)$"](${b});`);
   }
 
-  return `[out:json][timeout:25];(${clauses.join("")});out center tags 80;`;
+  return `[out:json][timeout:10];(${clauses.join("")});out center tags 80;`;
 }
 
 function loadSeedFallback(
@@ -238,7 +238,7 @@ export async function fetchPoisAround(params: {
           "https://overpass-api.de/api/interpreter",
           {
             method: "POST",
-            timeoutMs: 12000,
+            timeoutMs: 7000,
             maxRetries: 0,
             headers: {
               "Content-Type": "application/x-www-form-urlencoded",
