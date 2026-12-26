@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { PageShell } from "@/components/layout/PageShell";
 import { DynamicMap } from "@/components/map/DynamicMap";
+import { getDayColor, type MapDayRoute, type MapStopMarker } from "@/components/map/RoamioMap";
 import { SortableStopCard } from "@/components/trips/SortableStopCard";
 import { Button } from "@/components/ui/button";
 import {
@@ -71,14 +72,47 @@ function haversineMins(
 function recomputeDayTravelTimes(day: ItineraryDayDTO): ItineraryDayDTO {
   const items = day.items.map((item, idx) => {
     const next = day.items[idx + 1];
-    if (!next) return { ...item, travelMinsToNext: null };
+    if (!next) {
+      return { ...item, travelMinsToNext: null, distanceMetersToNext: null };
+    }
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const dLat = toRad(next.lat - item.lat);
+    const dLng = toRad(next.lng - item.lng);
+    const h =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(item.lat)) *
+        Math.cos(toRad(next.lat)) *
+        Math.sin(dLng / 2) ** 2;
+    const meters = Math.round(
+      2 * 6_371_000 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)) * 1.25
+    );
     return {
       ...item,
       travelMinsToNext: haversineMins(item, next),
+      distanceMetersToNext: meters,
       travelEstimated: true,
     };
   });
-  return { ...day, items };
+  return {
+    ...day,
+    items,
+    routeGeometry: undefined,
+    routeSource: "estimated",
+    routeDistanceMeters: items.reduce(
+      (s, it) => s + (it.distanceMetersToNext ?? 0),
+      0
+    ),
+  };
+}
+
+function computeArrivalTimes(items: ItineraryItemDTO[]): string[] {
+  let cursorMins = 9 * 60 + 30; // 09:30 typical start (est.)
+  return items.map((item) => {
+    const hh = String(Math.floor(cursorMins / 60) % 24).padStart(2, "0");
+    const mm = String(cursorMins % 60).padStart(2, "0");
+    cursorMins += (item.durationMins || 60) + (item.travelMinsToNext ?? 0);
+    return `${hh}:${mm}`;
+  });
 }
 
 export function ItineraryWorkspace({ tripId }: { tripId: string }) {
@@ -90,6 +124,7 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
   const [isSavedDbTrip, setIsSavedDbTrip] = React.useState(false);
 
   const [activeDayNum, setActiveDayNum] = React.useState(1);
+  const [mapScope, setMapScope] = React.useState<"day" | "all">("day");
   const [selectedStopId, setSelectedStopId] = React.useState<string | null>(null);
   const [mobileView, setMobileView] = React.useState<"timeline" | "map">("timeline");
   const [lockedIds, setLockedIds] = React.useState<string[]>([]);
@@ -705,13 +740,29 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
 
   const activeDay =
     trip.days.find((d) => d.dayNumber === activeDayNum) ?? trip.days[0];
-  const activeMarkers = (activeDay?.items ?? []).map((it, idx) => ({
-    id: it.id,
-    label: it.placeName,
-    lat: it.lat,
-    lng: it.lng,
-    index: idx + 1,
-    category: it.category,
+  const visibleDaysForMap = mapScope === "all" ? trip.days : activeDay ? [activeDay] : [];
+  const activeMarkers: MapStopMarker[] = visibleDaysForMap.flatMap((d) => {
+    const color = getDayColor(d.dayNumber);
+    return d.items.map((it, idx) => ({
+      id: it.id,
+      label: it.placeName,
+      lat: it.lat,
+      lng: it.lng,
+      index: idx + 1,
+      dayNumber: mapScope === "all" ? d.dayNumber : undefined,
+      category: it.category,
+      durationMins: it.durationMins,
+      openingHours: it.openingHours,
+      color,
+    }));
+  });
+  const activeDayRoutes: MapDayRoute[] = visibleDaysForMap.map((d) => ({
+    dayNumber: d.dayNumber,
+    color: getDayColor(d.dayNumber),
+    geometry: d.routeGeometry,
+    routeSource: d.routeSource ?? "estimated",
+    distanceMeters: d.routeDistanceMeters,
+    stops: d.items.map((it) => ({ lat: it.lat, lng: it.lng })),
   }));
 
   const draggingItem = draggingId
@@ -922,12 +973,16 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
                         strategy={verticalListSortingStrategy}
                       >
                         <div className="space-y-3">
-                          {day.items.map((item, idx) => (
+                          {(() => {
+                            const arrivals = computeArrivalTimes(day.items);
+                            return day.items.map((item, idx) => (
                             <SortableStopCard
                               key={item.id}
                               item={item}
                               dayNumber={day.dayNumber}
                               stopIndex={idx + 1}
+                              cityName={trip.destination.name}
+                              arrivalTime={arrivals[idx]}
                               isSelected={selectedStopId === item.id}
                               isLocked={lockedIds.includes(item.id)}
                               onSelect={() => setSelectedStopId(item.id)}
@@ -979,7 +1034,8 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
                                 );
                               }}
                             />
-                          ))}
+                            ));
+                          })()}
                         </div>
                       </SortableContext>
                     )}
@@ -1045,18 +1101,56 @@ export function ItineraryWorkspace({ tripId }: { tripId: string }) {
               mobileView === "timeline" ? "hidden lg:block" : "block"
             )}
           >
-            <div className="sticky top-28 h-[72vh] min-h-[420px]">
-              <DynamicMap
-                center={
-                  activeDay?.items[0]
-                    ? { lat: activeDay.items[0].lat, lng: activeDay.items[0].lng }
-                    : trip.destination
-                }
-                markers={activeMarkers}
-                selectedId={selectedStopId}
-                onSelectMarker={handleSelectMarker}
-                showRoute={true}
-              />
+            <div className="sticky top-28 space-y-2">
+              {trip.days.length > 1 ? (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex rounded-lg border border-[rgba(244,239,230,0.14)] bg-[#141418] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setMapScope("day")}
+                      className={cn(
+                        "micro-label rounded-md px-3 py-1.5 transition-colors",
+                        mapScope === "day"
+                          ? "bg-[#C9A96E] font-semibold text-[#0A0A0C]"
+                          : "text-[#A8A095] hover:text-[#F4EFE6]"
+                      )}
+                    >
+                      Day {activeDay?.dayNumber ?? 1}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMapScope("all")}
+                      className={cn(
+                        "micro-label rounded-md px-3 py-1.5 transition-colors",
+                        mapScope === "all"
+                          ? "bg-[#C9A96E] font-semibold text-[#0A0A0C]"
+                          : "text-[#A8A095] hover:text-[#F4EFE6]"
+                      )}
+                    >
+                      All {trip.days.length} Days
+                    </button>
+                  </div>
+                  <span className="font-mono text-[10px] text-[#A8A095]">
+                    {activeMarkers.length} stops
+                  </span>
+                </div>
+              ) : null}
+
+              <div className="h-[68vh] min-h-[420px]">
+                <DynamicMap
+                  center={
+                    activeDay?.items[0]
+                      ? { lat: activeDay.items[0].lat, lng: activeDay.items[0].lng }
+                      : trip.destination
+                  }
+                  markers={activeMarkers}
+                  dayRoutes={activeDayRoutes}
+                  selectedId={selectedStopId}
+                  onSelectMarker={handleSelectMarker}
+                  showRoute={true}
+                  showLegend={true}
+                />
+              </div>
             </div>
 
             {/* Mobile bottom stop sheet preview when Map tab active */}
