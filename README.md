@@ -3,7 +3,7 @@
 **Explore more. Plan less. Roam further.**
   
 Roamio is an editorial, location-aware global travel planning and spontaneous exploration application built on free-tier and open-source geospatial, weather, routing, and cultural data. It helps travelers discover destinations, generate realistic multi-day itineraries, explore nearby points of interest, and organize trips without fabricating opening hours, live fares, or availability.
- 
+  
 ---  
 
 ## Key Features  
