@@ -6,7 +6,7 @@ Roamio is an editorial, location-aware global travel planning and spontaneous ex
 
 ---  
 
-## Key Features
+## Key Features 
 
 - **Editorial Destination Discovery (`/`)**: Split hero, polaroid fans, scrapbook collages, keyboard-accessible flip cards, and curated destination highlights.
 - **Global Destination Exploration (`/explore`, `/destinations/[slug]`)**: Search destinations via Photon/Nominatim with cultural context from Wikipedia and Wikidata, budget-tier estimates, and weather forecasts.
