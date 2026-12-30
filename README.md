@@ -8,7 +8,7 @@ Roamio is an editorial, location-aware global travel planning and spontaneous ex
 
 ## Key Features  
 
-- **Editorial Destination Discovery (`/`)**: Split hero, polaroid fans, scrapbook collages, keyboard-accessible flip cards, and curated destination highlights.
+- **Editorial Destination Discovery (`/`)**: Split hero, polaroid fans, scrapbook collages, keyboard-accessible flip cards, and curated destination highlights. 
 - **Global Destination Exploration (`/explore`, `/destinations/[slug]`)**: Search destinations via Photon/Nominatim with cultural context from Wikipedia and Wikidata, budget-tier estimates, and weather forecasts.
 - **4-Step Deterministic Itinerary Planner (`/planner`)**: Generates structured multi-day itineraries using POI scoring, `k-means++` clustering, Nearest Neighbor + 2-opt route ordering, and `opening_hours`-aware scheduling.
 - **Interactive Itinerary Workspace (`/trips/[id]`)**: Reorder stops via drag-and-drop (`@dnd-kit`), swap alternatives, regenerate individual days, visualize routes on a MapLibre GL map, and export itineraries (JSON, Markdown, printable HTML/PDF).
